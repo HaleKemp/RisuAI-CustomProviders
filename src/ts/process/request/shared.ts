@@ -1,4 +1,5 @@
 import { getDatabase } from 'src/ts/storage/database.svelte'
+import { findProviderModel } from 'src/ts/model/customProviders'
 import { parseAdditionalParamJsonValue } from './additionalParams'
 
 export type LLMParameter =
@@ -53,6 +54,22 @@ export function getAdditionalParameters(aiModel?: string): [string, string][] {
 
     if (aiModel === 'reverse_proxy') {
         return [...(db.additionalParams ?? [])]
+    }
+
+    if (aiModel.startsWith('xprovider:::')) {
+        const found = findProviderModel(aiModel)
+        const params = found?.provider.extraParams
+        if (!params) {
+            return db.applyAdditionalParamsToAll ? [...(db.additionalParams ?? [])] : []
+        }
+        const additionalParams: [string, string][] = []
+        for (const line of params.split('\n')) {
+            const split = line.split('=')
+            if (split.length >= 2) {
+                additionalParams.push([split[0], split.slice(1).join('=')])
+            }
+        }
+        return additionalParams
     }
 
     if (!aiModel.startsWith('xcustom:::')) {

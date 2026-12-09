@@ -659,6 +659,12 @@ export function setDatabase(data:Database){
         otherAx: data.fallbackModels.otherAx.filter((v) => v !== '')
     }
     data.customModels ??= []
+    data.customProviders ??= []
+    data.customProviders = data.customProviders.map((provider) => ({
+        ...provider,
+        modelIds: Array.isArray(provider.modelIds) ? provider.modelIds : [],
+        extraParams: provider.extraParams ?? ''
+    }))
     data.authRefreshes ??= []
     data.openAIFlexProcessing ??= false
     data.rememberToolUsage ??= true
@@ -1206,6 +1212,15 @@ export interface Database{
         name: string
         params: string
         flags: LLMFlags[]
+    }[]
+    customProviders: {
+        id: string
+        name: string
+        type: 'openai' | 'anthropic' | 'gemini'
+        baseUrl: string
+        key: string
+        modelIds: string[]
+        extraParams?: string
     }[]
     igpPrompt:string
     useTokenizerCaching:boolean

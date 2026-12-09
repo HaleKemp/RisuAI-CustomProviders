@@ -6,6 +6,7 @@
     import { language } from "src/lang";
     import CheckInput from "./GUI/CheckInput.svelte";
     import { getModelInfo, getModelList } from 'src/ts/model/modellist';
+    import { makeProviderModelId } from 'src/ts/model/customProviders';
     import { ArrowLeft } from "@lucide/svelte";
 
     interface Props {
@@ -97,6 +98,16 @@
             {/if}
 
             
+
+            {#if DBState?.db.customProviders?.length > 0}
+                {#each DBState.db.customProviders as provider (provider.id)}
+                    <Accordion name={provider.name || 'Provider'}>
+                        {#each provider.modelIds ?? [] as model (model)}
+                            <button class="hover:bg-selected px-6 py-2 text-lg" onclick={() => {changeModel(makeProviderModelId(provider.id, model))}}>{model}</button>
+                        {/each}
+                    </Accordion>
+                {/each}
+            {/if}
 
             {#if blankable}
                 <button class="hover:bg-selected px-6 py-2 text-lg" onclick={() => {changeModel('')}}>{language.none}</button>

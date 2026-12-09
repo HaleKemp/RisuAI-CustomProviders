@@ -2,6 +2,7 @@ import { Ollama } from 'ollama/dist/browser.mjs';
 import { language } from "../../../lang";
 import { fetchNative, globalFetch } from "../../globalApi.svelte";
 import { getModelInfo, LLMFlags, LLMFormat, type LLMModel } from "../../model/modellist";
+import { findProviderModel, getProviderRequestUrl } from "../../model/customProviders";
 import { risuChatParser, risuEscape, risuUnescape } from "../../parser/parser.svelte";
 import { pluginProcess, pluginV2 } from "../../plugins/plugins.svelte";
 import { getCurrentCharacter, getCurrentChat, getDatabase, type character } from "../../storage/database.svelte";
@@ -470,6 +471,17 @@ export async function requestChatDataMain(arg:requestDataArgument, model:ModelMo
         targ.modelInfo.format = db.customAPIFormat
         targ.customURL = db.forceReplaceUrl
         targ.key = db.proxyKey
+    }
+    if(targ.aiModel.startsWith('xprovider:::')){
+        const providerModel = findProviderModel(targ.aiModel)
+        if(providerModel){
+            targ.customURL = getProviderRequestUrl(providerModel.provider)
+            targ.key = providerModel.provider.key
+            targ.modelInfo.internalID = providerModel.modelId
+            if(providerModel.provider.type === 'openai'){
+                targ.modelInfo.endpoint = targ.customURL
+            }
+        }
     }
     if(targ.aiModel.startsWith('xcustom:::')){
         const found = db.customModels.find(m => m.id === targ.aiModel)

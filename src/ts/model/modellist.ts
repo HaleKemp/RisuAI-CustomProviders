@@ -18,6 +18,7 @@ import { DBState } from "../stores.svelte"
 import { customProviderStore, pluginV2 } from "../plugins/plugins.svelte"
 import { get } from "svelte/store"
 import { customV3ProviderMetaStore } from "../plugins/apiV3/v3.svelte"
+import { PROVIDER_MODEL_PREFIX, buildProviderModelInfo, findProviderModel } from "./customProviders"
 
 // Re-export types for backwards compatibility
 export { LLMFlags, LLMProvider, LLMFormat, LLMTokenizer, ProviderNames, OpenAIParameters, ClaudeParameters }
@@ -827,6 +828,12 @@ export function getModelInfo(id?: string | null): LLMModel{
             flags: [],
             parameters: OpenAIParameters,
             tokenizer: LLMTokenizer.Unknown
+        }
+    }
+    if(id.startsWith(PROVIDER_MODEL_PREFIX)){
+        const providerModel = findProviderModel(id)
+        if(providerModel){
+            return buildProviderModelInfo(id, providerModel.provider, providerModel.modelId)
         }
     }
     if(id.startsWith('xcustom:::')){
