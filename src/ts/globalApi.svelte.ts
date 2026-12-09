@@ -811,6 +811,8 @@ export interface GlobalFetchArgs {
     interceptor?: string;
     requestTimeoutMs?: number;
     networkRoute?: 'auto' | 'local_network';
+    /** Bypass any intermediary/browser cache (adds a cache-busting query to the proxy URL). */
+    noCache?: boolean;
 }
 
 /**
@@ -1041,7 +1043,10 @@ async function fetchWithTauri(url: string, arg: GlobalFetchArgs): Promise<Global
  */
 async function fetchWithProxy(url: string, arg: GlobalFetchArgs): Promise<GlobalFetchResult> {
     try {
-        const furl = getProxy2Url();
+        let furl = getProxy2Url();
+        if (arg.noCache) {
+            furl += (furl.includes('?') ? '&' : '?') + '_=' + Date.now().toString();
+        }
         arg.headers ??= {};
         arg.headers["Content-Type"] ??= arg.body instanceof URLSearchParams ? "application/x-www-form-urlencoded" : "application/json";
         const nodeProxyAuth = isNodeServer ? await getNodeServerProxyAuth() : null;

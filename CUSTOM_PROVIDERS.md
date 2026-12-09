@@ -45,10 +45,25 @@ header::X-Custom-Auth=value
 
 ## 常见问题
 
-- **获取模型列表失败 / HTTP 404**：部分中转站不提供 `/models` 接口，手动填写模型 ID 即可正常聊天。
+- **Failed to fetch / 获取模型列表失败**：浏览器不允许跨域（CORS）或访问不到 Risu 的公共代理。程序会先尝试直接请求，失败后再走应用代理；如果两者都被拦截：
+  - 优先改用 **Node 服务器模式**：`pnpm build` 后运行 `pnpm runserver`（或 `server.bat`），它自带同源 `/proxy2`，聊天和获取模型都不受浏览器 CORS 限制；
+  - 或使用桌面版（Tauri，原生网络请求）；
+  - 仍然不行时，直接**手动填写模型 ID**（不依赖 `/models` 接口），只要聊天请求本身能通就能用。
+- **获取模型列表失败 / HTTP 404**：部分中转站不提供 `/models` 接口，手动填写模型 ID 即可正常聊天；程序也会自动尝试 `/models`、`/v1/models` 等常见路径。
 - **HTTP 401 / 403**：检查 API Key，以及该站点是否要求 `Authorization: Bearer`（OpenAI 类型）或 `x-api-key`（Anthropic 类型）。
-- **浏览器版提示 “You are trying local request on web version”**：浏览器安全策略不允许网页访问 `localhost` / `127.0.0.1`。请使用桌面版（Tauri），或在网页版里指向公网地址。
+- **浏览器版提示 “You are trying local request on web version”**：浏览器安全策略不允许网页访问 `localhost` / `127.0.0.1`。请使用 Node 服务器模式或桌面版，或在网页版里指向公网地址。
 - **一直转圈 / 超时**：确认 Base URL 能被本机访问；Claude / Gemini 兼容站点的路径可能和官方不同，必要时用额外参数覆盖请求头。
+
+## 运行方式建议
+
+| 方式 | 命令 | 适用场景 |
+| --- | --- | --- |
+| 开发预览 | `pnpm dev` | 改代码、调试（浏览器 CORS 限制仍然存在） |
+| 生产构建 | `pnpm build` → `pnpm preview` | 静态部署（仍有浏览器 CORS 限制） |
+| **Node 服务器（推荐）** | `pnpm build` 后 `pnpm runserver` / `server.bat` | 中转站不返回 CORS 头、或访问不到公共代理时；请求由本机 Node 转发 |
+| 桌面版 | 需要 Rust 工具链执行 `pnpm tauri build` | 原生网络请求，无 CORS 问题 |
+
+Node 服务器模式跳过法律提示需要在启动时设置环境变量：`VITE_RISU_LEGAL_CONFIGURED=TRUE`（服务器会把它注入页面）。
 
 ## 实现位置
 

@@ -9,11 +9,11 @@
     import CheckInput from 'src/lib/UI/GUI/CheckInput.svelte';
     import { PlusIcon, TrashIcon, RefreshCwIcon, ChevronDown, ChevronUp, ArrowUp, ArrowDown } from '@lucide/svelte';
     import { v4 } from 'uuid';
-    import { fetchNative } from 'src/ts/globalApi.svelte';
+    import { globalFetch } from 'src/ts/globalApi.svelte';
     import {
         type CustomProvider,
         type CustomProviderType,
-        getProviderModelsUrl,
+        getProviderModelsUrlCandidates,
         getProviderRequestUrl,
         parseProviderModelsResponse,
     } from 'src/ts/model/customProviders';
@@ -75,6 +75,14 @@
         provider.type = value as CustomProviderType;
     }
 
+    function safeJson(text: string): any {
+        try {
+            return text ? JSON.parse(text) : null;
+        } catch {
+            return null;
+        }
+    }
+
     async function fetchModels(provider: CustomProvider) {
         errors = { ...errors, [provider.id]: '' };
         if (!provider.baseUrl?.trim()) {
@@ -82,29 +90,56 @@
             return;
         }
         loading = provider.id;
-        try {
-            const { url, headers } = getProviderModelsUrl(provider);
-            const res = await fetchNative(url, { method: 'GET', headers, requestTimeoutMs: 30000 });
-            const text = await res.text();
-            let json: any = null;
+        const failures: string[] = [];
+        for (const candidate of getProviderModelsUrlCandidates(provider)) {
+            // 1) Relays that allow CORS: direct fetch first, so model listing does not depend on the hub proxy.
             try {
-                json = text ? JSON.parse(text) : null;
-            } catch {
-                json = null;
+                const direct = await fetch(candidate.url, {
+                    method: 'GET',
+                    headers: candidate.headers,
+                    signal: AbortSignal.timeout(15000),
+                });
+                const text = await direct.text();
+                if (direct.ok) {
+                    const models = parseProviderModelsResponse(provider.type, safeJson(text));
+                    if (models.length > 0) {
+                        available[provider.id] = models;
+                        loading = null;
+                        return;
+                    }
+                    failures.push(`${candidate.url} → response contains no models`);
+                    continue;
+                }
+                failures.push(`${candidate.url} → HTTP ${direct.status} ${text.slice(0, 160)}`);
+            } catch (e) {
+                failures.push(`${candidate.url} → ${(e as Error)?.message ?? e}`);
             }
-            if (!res.ok) {
-                throw new Error(`HTTP ${res.status} ${(text ?? '').slice(0, 200)}`);
+
+            // 2) Fall back to the app proxy (Tauri native fetch / hub / local node proxy).
+            try {
+                const res = await globalFetch(candidate.url, {
+                    method: 'GET',
+                    headers: { ...candidate.headers },
+                    requestTimeoutMs: 20000,
+                    noCache: true,
+                });
+                if (res.ok) {
+                    const models = parseProviderModelsResponse(provider.type, res.data);
+                    if (models.length > 0) {
+                        available[provider.id] = models;
+                        loading = null;
+                        return;
+                    }
+                    failures.push(`${candidate.url} (proxy) → response contains no models`);
+                    continue;
+                }
+                failures.push(`${candidate.url} (proxy) → HTTP ${res.status} ${String(res.data ?? '').slice(0, 160)}`);
+            } catch (e) {
+                failures.push(`${candidate.url} (proxy) → ${(e as Error)?.message ?? e}`);
             }
-            const models = parseProviderModelsResponse(provider.type, json);
-            if (models.length === 0) {
-                throw new Error('No models returned');
-            }
-            available[provider.id] = models;
-        } catch (e) {
-            errors = { ...errors, [provider.id]: (e as Error)?.message ?? String(e) };
-        } finally {
-            loading = null;
         }
+        errors = { ...errors, [provider.id]: failures.join('\n') };
+        loading = null;
     }
 
     function toggleModel(provider: CustomProvider, model: string, check: boolean) {
@@ -221,7 +256,7 @@
                         <Button size="sm" styled="outlined" onclick={() => clearAll(provider)}>{language.providerClear}</Button>
                     </div>
                     {#if errors[provider.id]}
-                        <span class="text-draculared text-xs break-all">{errors[provider.id]}</span>
+                        <span class="text-draculared text-xs break-all whitespace-pre-line">{errors[provider.id]}</span>
                     {/if}
                     <div class="flex flex-col mt-2 max-h-72 overflow-y-auto border border-darkborderc rounded-md p-2">
                         {#each [...new Set([...(available[provider.id] ?? []), ...(provider.modelIds ?? [])])] as model (model)}

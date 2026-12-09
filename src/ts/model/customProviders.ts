@@ -166,6 +166,40 @@ export function getProviderModelsUrl(provider: CustomProvider): { url: string; h
     }
 }
 
+/** Alternate URLs to try when listing models (relays disagree on `/v1`). */
+export function getProviderModelsUrlCandidates(provider: CustomProvider): { url: string; headers: Record<string, string> }[] {
+    const candidates: { url: string; headers: Record<string, string> }[] = []
+    const push = (url: string, headers: Record<string, string>) => {
+        if (url && !candidates.some((candidate) => candidate.url === url)) {
+            candidates.push({ url, headers })
+        }
+    }
+
+    const primary = getProviderModelsUrl(provider)
+    push(primary.url, primary.headers)
+
+    const base = normalizeBaseUrl(provider.baseUrl)
+    if (base) {
+        if (provider.type === 'gemini') {
+            const origin = base.match(/^https?:\/\/[^/]+/)?.[0]
+            if (origin) {
+                const key = encodeURIComponent((provider.key ?? '').trim())
+                push(origin + '/v1beta/models?key=' + key, primary.headers)
+                push(origin + '/v1/models?key=' + key, primary.headers)
+            }
+        } else {
+            const root = base.replace(/\/chat\/completions$/, '').replace(/\/messages$/, '')
+            push(root + '/models', primary.headers)
+            const withoutVersion = root.replace(/\/v\d+[a-zA-Z0-9.]*$/i, '')
+            if (withoutVersion && withoutVersion !== root) {
+                push(withoutVersion + '/models', primary.headers)
+            }
+        }
+    }
+
+    return candidates
+}
+
 /** Parse a `/models` response of any supported provider type into model ids. */
 export function parseProviderModelsResponse(type: CustomProviderType, json: any): string[] {
     const ids = new Set<string>()

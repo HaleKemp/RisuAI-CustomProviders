@@ -9,6 +9,7 @@ import {
     getGeminiBaseUrl,
     getOpenAIEndpoint,
     getProviderModelsUrl,
+    getProviderModelsUrlCandidates,
     getProviderRequestUrl,
     makeProviderModelId,
     parseProviderModelId,
@@ -85,6 +86,18 @@ describe('provider model listing', () => {
     it('builds gemini models url with key query', () => {
         const { url } = getProviderModelsUrl(provider({ type: 'gemini', baseUrl: 'https://api.example.com/v1beta' }))
         expect(url).toBe('https://api.example.com/v1beta/models?key=sk-test')
+    })
+
+    it('offers fallback model list urls when /v1 is wrong', () => {
+        const urls = getProviderModelsUrlCandidates(provider({ baseUrl: 'https://api.example.com/v1' })).map((c) => c.url)
+        expect(urls[0]).toBe('https://api.example.com/v1/models')
+        expect(urls).toContain('https://api.example.com/models')
+    })
+
+    it('offers gemini model list variants', () => {
+        const urls = getProviderModelsUrlCandidates(provider({ type: 'gemini', baseUrl: 'https://api.example.com/v1beta' })).map((c) => c.url)
+        expect(urls).toContain('https://api.example.com/v1beta/models?key=sk-test')
+        expect(urls).toContain('https://api.example.com/v1/models?key=sk-test')
     })
 
     it('parses openai-style model lists', () => {
