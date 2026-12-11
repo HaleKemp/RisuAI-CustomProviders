@@ -1,3 +1,11 @@
+> **第三方修改版 / Unofficial fork**
+>
+> 本仓库基于 [kwaroran/RisuAI](https://github.com/kwaroran/RisuAI)（GPL-3.0）修改，新增“模型供应商（中转站）”功能，说明见 [CUSTOM_PROVIDERS.md](./CUSTOM_PROVIDERS.md)。
+>
+> - 与上游作者无隶属关系，不代表上游立场，也不会向上游仓库写入任何内容。
+> - 修改部分同样以 GPL-3.0 发布，并保留原项目版权与许可证。
+> - 这是非官方版本，请勿将本仓库的问题反馈给上游作者。
+
 # Risuai
 
 <picture>
